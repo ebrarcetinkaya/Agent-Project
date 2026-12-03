@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Canlı Demo: A, B, C, D ve Agent</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#1b2430;--mute:#677385;--line:#e3e7ee;--accent:#2457d6;--ok:#127a43;--okbg:#e4f5ec;--bad:#b42318;--badbg:#fdeceb;--warn:#8a5a00;--warnbg:#fff3d6;--chip:#eef1f6}
+@media (prefers-color-scheme:dark){:root{--bg:#10151c;--card:#171e28;--ink:#e6ebf2;--mute:#92a0b3;--line:#283243;--accent:#6c97ff;--ok:#56d393;--okbg:#12352a;--bad:#ff8b80;--badbg:#3a1a19;--warn:#f1c25b;--warnbg:#3a2e12;--chip:#202a38}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:1400px;margin:0 auto;padding:16px}
+header{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:14px}
+h1{font-size:20px;margin:0}h2{font-size:15px;margin:0 0 8px}
+.grid{display:grid;grid-template-columns:360px 1fr;gap:14px;align-items:start}
+@media(max-width:980px){.grid{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px}
+label{display:block;font-size:12px;color:var(--mute);margin:8px 0 3px}
+select,input{width:100%;padding:7px 8px;border:1px solid var(--line);border-radius:7px;background:var(--card);color:var(--ink);font:inherit}
+button{font:inherit}
+button.b{padding:7px 12px;border-radius:7px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button.b:hover{border-color:var(--accent)}button.b.go{background:var(--accent);border-color:var(--accent);color:#fff;width:100%;margin-top:10px}
+a.b{padding:7px 12px;border-radius:7px;border:1px solid var(--line);color:var(--ink);text-decoration:none;background:var(--card)}
+.acts{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px}
+.acts button{padding:5px 9px;border-radius:99px;border:1px solid var(--line);background:var(--chip);color:var(--mute);cursor:pointer;font-size:13px}
+.acts button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+.pill{padding:2px 9px;border-radius:99px;font-size:12px;background:var(--chip);color:var(--mute);white-space:nowrap}
+.pill.ok{background:var(--okbg);color:var(--ok)}.pill.bad{background:var(--badbg);color:var(--bad)}.pill.warn{background:var(--warnbg);color:var(--warn)}
+.tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);margin-bottom:10px;flex-wrap:wrap}
+.tab{background:none;border:0;padding:8px 13px;color:var(--mute);cursor:pointer;border-bottom:2px solid transparent}
+.tab.on{color:var(--accent);border-color:var(--accent);font-weight:600}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--mute);font-size:11.5px;text-transform:uppercase;font-weight:600}
+tr.click{cursor:pointer}tr.click:hover{background:var(--chip)}
+tr.fresh{animation:fl 2.5s ease-out}@keyframes fl{from{background:var(--warnbg)}to{background:transparent}}
+.res{margin-top:10px;padding:9px 11px;border-radius:8px;font-size:13.5px;background:var(--chip)}
+.res.ok{background:var(--okbg);color:var(--ok)}.res.bad{background:var(--badbg);color:var(--bad)}
+.hint{font-size:12.5px;color:var(--mute);margin-top:6px}
+.steps{list-style:none;margin:0;padding:0}
+.step{display:grid;grid-template-columns:54px 1fr;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}
+.sys{height:fit-content;text-align:center;font-weight:700;font-size:12px;padding:4px 0;border-radius:6px;background:var(--chip);color:var(--mute)}
+.step.done .sys{background:var(--okbg);color:var(--ok)}.step.bad .sys{background:var(--badbg);color:var(--bad)}.step.attention .sys{background:var(--warnbg);color:var(--warn)}
+.step.wait{opacity:.55}.step.na{opacity:.45}
+.stitle{font-weight:600}.sdet{color:var(--mute);font-size:13px}
+.final{margin:10px 0;font-size:16px;font-weight:700}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media(max-width:900px){.cols{grid-template-columns:1fr}}
+.empty{color:var(--mute);padding:24px;text-align:center}
+.kv{display:flex;gap:18px;flex-wrap:wrap;margin-bottom:10px}.kv div{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 12px}.kv b{display:block;font-size:18px}
+.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>Canlı Demo <span class="pill">A · B · C · D · Agent</span></h1>
+  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+    <span class="pill" id="live">bağlanıyor…</span>
+    <a class="b" id="panel" href="#" target="_blank" rel="noopener">Agent panosu (onay kuyruğu) ↗</a>
+  </div>
+</header>
+<div class="grid">
+  <section class="card" id="left"></section>
+  <section id="right"></section>
+</div>
+</div>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+function h(tag, attrs, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (k === "class") e.className = v; else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else if (k === "value") e.value = v; else if (v !== null && v !== undefined && v !== false) e.setAttribute(k, v === true ? "" : v);
+  }
+  for (const c of kids.flat(Infinity)) if (c !== null && c !== undefined && c !== false) e.append(c.nodeType ? c : document.createTextNode(String(c)));
+  return e;
+}
+const tl = c => c === null || c === undefined ? "—" : (c / 100).toLocaleString("tr-TR", {style: "currency", currency: "TRY"});
+const when = s => s ? new Date(s).toLocaleTimeString("tr-TR") : "—";
+const whenFull = s => s ? new Date(s).toLocaleString("tr-TR", {dateStyle: "short", timeStyle: "medium"}) : "—";
+async function get(path) { const r = await fetch(path); if (!r.ok) throw new Error(path + " " + r.status); return r.json(); }
+async function post(path, body) {
+  const r = await fetch(path, {method: "POST", headers: {"Content-Type": "application/json", "X-Demo": "1"}, body: JSON.stringify(body)});
+  return {status: r.status, body: await r.json().catch(() => null)};
+}
+
+const VERDICT = {approve: ["Onayladı", "ok"], human: ["İnsana devretti", "warn"], rollback: ["Geri aldı", "bad"], reject: ["Reddetti", "bad"], ignore: ["Yok saydı", ""]};
+const TYPES = {"order.created": "Sipariş", "order.cancelled": "Sipariş iptali", "order.refunded": "İade", "product.price_changed": "Fiyat değişikliği", "product.created": "Yeni ürün", "stock.adjust_requested": "Stok düzeltme", "security.denied": "Yetkisiz deneme", "auth.login_failed": "Hatalı giriş", "user.created": "Yeni kullanıcı", "user.role_changed": "Rol değişikliği", "user.active_changed": "Kullanıcı durumu"};
+const REASONS = {order_rate_exceeded: "dakikada çok sipariş", bulk_quantity: "çok büyük adet", order_price_deviation: "fiyat sapması", large_price_change: "büyük fiyat değişikliği", large_stock_adjustment: "büyük stok düzeltmesi", price_drop_over_10x: "fiyat 10 kat düştü", price_spike_over_10x: "fiyat 10 kat arttı", non_positive_unit_price: "geçersiz fiyat", repeated_denied_access: "tekrarlanan yetkisiz deneme"};
+function outcomeText(o) {
+  if (!o) return "";
+  if (o === "ok") return "Uygulandı";
+  if (o.startsWith("rejected:insufficient_stock")) return "Stok yetersiz: reddedildi";
+  if (o.startsWith("rolled_back")) return "Eski fiyata döndürüldü";
+  if (o.startsWith("needs_human")) return "İnsan onayı bekliyor";
+  if (o.startsWith("ignored")) return "Yok sayıldı";
+  if (o === "completed_with_issues") return "Tamamlandı, doğrulamada sorun";
+  return o;
+}
+const reasonText = rs => (rs || []).map(r => REASONS[r] || r).join(", ");
+
+// ---------------- sol: elle işlem ----------------
+const S = {user: "editor1", action: "order", users: [], product: null, trace: null, tab: "flow", lastResult: null, known: new Set()};
+const ACTIONS = [["order", "Sipariş ver"], ["price", "Fiyat değiştir"], ["stock", "Stok düzelt"], ["product", "Ürün ekle"], ["cancel", "Sipariş iptal"], ["refund", "İade"]];
+const ROLE_HINT = {owner: "her şeyi yapabilir", manager: "iade ve toplu fiyat dahil", editor: "ürün/fiyat/stok/sipariş, 1.000 TL üstü iade yapamaz", viewer: "sadece okur, işlem yapamaz", customer: "sadece sipariş verebilir"};
+
+async function loadProducts(q) {
+  const rows = await get("/api/a/products?limit=40&q=" + encodeURIComponent(q || ""));
+  const sel = $("prod"); if (!sel) return;
+  const keep = S.product;
+  sel.replaceChildren(...rows.map(p => h("option", {value: p.id}, `#${p.id} ${p.sku} · ${tl(p.price_cents)} · stok(B): ${p.stock_in_b ?? "—"}`)));
+  if (keep && rows.some(p => p.id == keep)) sel.value = keep; S.product = sel.value || null;
+}
+function renderLeft() {
+  const role = (S.users.find(u => u.username === S.user) || {}).role;
+  const f = {};
+  const field = (key, label, el) => { f[key] = el; return [h("label", {}, label), el]; };
+  const prodBox = () => [h("label", {}, "Ürün ara (SKU, ad ya da numara)"), h("input", {id: "pq", placeholder: "örn. 3 veya S-", oninput: e => loadProducts(e.target.value)}),
+    h("label", {}, "Ürün"), h("select", {id: "prod", onchange: e => S.product = e.target.value})];
+  let form = [];
+  const a = S.action;
+  if (a === "order") form = [prodBox(), field("qty", "Adet", h("input", {type: "number", min: 1, max: 1000, value: 1}))];
+  if (a === "price") form = [prodBox(), field("tl", "Yeni fiyat (TL)", h("input", {type: "number", step: "0.01", value: 100}))];
+  if (a === "stock") form = [prodBox(), field("delta", "Stok değişimi (+ ekle, − düş)", h("input", {type: "number", value: 10}))];
+  if (a === "product") form = [field("sku", "SKU", h("input", {value: "DEMO-" + Math.random().toString(36).slice(2, 7).toUpperCase()})), field("name", "Ürün adı", h("input", {value: "Demo ürün"})),
+    field("tl", "Fiyat (TL)", h("input", {type: "number", step: "0.01", value: 250})), field("stock", "Başlangıç stoğu", h("input", {type: "number", value: 20}))];
+  if (a === "cancel") form = [field("order", "Sipariş no", h("input", {type: "number", value: S.trace || ""}))];
+  if (a === "refund") form = [field("order", "Sipariş no", h("input", {type: "number", value: S.trace || ""})), field("tl", "İade tutarı (TL)", h("input", {type: "number", step: "0.01", value: 10})),
+    h("label", {}, h("input", {type: "checkbox", id: "restock", style: "width:auto;margin-right:6px"}), "Ürünleri stoğa geri ekle")];
+  const send = async btn => {
+    btn.disabled = true;
+    const body = {user: S.user, action: a};
+    const num = k => Number(f[k].value);
+    if (["order", "price", "stock"].includes(a)) body.product_id = Number(S.product);
+    if (a === "order") body.qty = num("qty");
+    if (a === "price") body.price_cents = Math.round(num("tl") * 100);
+    if (a === "stock") { body.delta = num("delta"); body.reason = "demo"; }
+    if (a === "product") { body.sku = f.sku.value; body.name = f.name.value; body.price_cents = Math.round(num("tl") * 100); body.initial_stock = num("stock"); }
+    if (a === "cancel") body.order_id = num("order");
+    if (a === "refund") { body.order_id = num("order"); body.amount_cents = Math.round(num("tl") * 100); body.restock = $("restock").checked; }
+    const r = await post("/api/act", body);
+    btn.disabled = false;
+    S.lastResult = interpret(r, a); renderLeft();
+    if (r.body && r.body.a_response && r.body.a_response.id && a === "order") { S.trace = r.body.a_response.id; S.tab = "trace"; }
+    if (["cancel", "refund"].includes(a) && body.order_id) { S.trace = body.order_id; S.tab = "trace"; }
+    S.burst = 12; renderRight(); refreshAll();
+  };
+  $("left").replaceChildren(
+    h("h2", {}, "Sen: A sistemini elle kullan"),
+    h("label", {}, "Kimin adına?"),
+    h("select", {onchange: e => { S.user = e.target.value; S.lastResult = null; renderLeft(); }}, S.users.map(u => h("option", {value: u.username, selected: u.username === S.user}, `${u.username} (${u.role})`))),
+    h("div", {class: "hint"}, role ? `${role}: ${ROLE_HINT[role] || ""}` : ""),
+    h("div", {class: "acts", style: "margin-top:12px"}, ACTIONS.map(([k, t]) => h("button", {class: a === k ? "on" : "", onclick: () => { S.action = k; S.lastResult = null; renderLeft(); }}, t))),
+    ...form.flat(Infinity),
+    h("button", {class: "b go", onclick: e => send(e.target)}, "Gönder"),
+    S.lastResult ? h("div", {class: "res " + S.lastResult.cls}, S.lastResult.text) : null,
+    h("div", {class: "hint"}, "İşlem A'nın gerçek API'sine gider. Agent bunu birkaç saniye içinde görür; sağdaki sekmelerden takip et. Yetkisiz bir rol seçersen (örn. viewer) A işlemi reddeder ve agent bunu güvenlik kaydı olarak sayar."));
+  if (["order", "price", "stock"].includes(a)) loadProducts("");
+}
+function interpret(r, action) {
+  const b = r.body || {}, st = b.a_status, resp = b.a_response || {};
+  if (r.status !== 200 && r.status !== 202 || st === undefined) return {cls: "bad", text: "Demo sunucusu işlemi kabul etmedi: " + JSON.stringify(b)};
+  if (st === 403) return {cls: "bad", text: "A reddetti (403): bu rol bu işlemi yapamaz. Olay güvenlik kaydı olarak Akış'ta görünecek."};
+  if (st === 401) return {cls: "bad", text: "Giriş yapılamadı (demo şifresi .env'deki SEED_PASSWORD ile uyuşmuyor olabilir)."};
+  if (st >= 400) return {cls: "bad", text: `A hata döndürdü (${st}): ${resp.error || JSON.stringify(resp)}`};
+  if (action === "order") return {cls: "ok", text: `Sipariş #${resp.id} oluştu (${tl(resp.total_cents)}). Sipariş izleyicide agent'ın işini görebilirsin.`};
+  if (action === "price") return {cls: "ok", text: "Fiyat A'da değişti. Agent kontrol edecek: mantıksızsa geri alır, çok büyükse insana devreder."};
+  if (action === "stock") return {cls: "ok", text: "Stok isteği A'ya kaydedildi (202). Stoğu B'de agent güncelleyecek."};
+  if (action === "product") return {cls: "ok", text: `Ürün #${resp.id} A'da oluştu. Agent B'de stok kaydı açacak.`};
+  if (action === "cancel") return {cls: "ok", text: "Sipariş A'da iptal edildi. Agent stok, fatura ve kargoyu geri alacak."};
+  return {cls: "ok", text: `Tamam (${st}).`};
+}
+
+// ---------------- sağ: sekmeler ----------------
+const TABS = [["flow", "Akış"], ["trace", "Sipariş izleyici"], ["a", "A · Sipariş/Admin"], ["b", "B · Stok"], ["c", "C · Fatura"], ["d", "D · Kargo/Bildirim"]];
+function table(cols, rows, onclick) {
+  if (!rows.length) return h("div", {class: "empty"}, "Kayıt yok");
+  return h("table", {}, h("thead", {}, h("tr", {}, cols.map(c => h("th", {}, c[0])))),
+    h("tbody", {}, rows.map(r => { const k = r._key; const fresh = S.known.size && k && !S.known.has(k);
+      const tr = h("tr", {"data-k": k, class: (onclick ? "click " : "") + (fresh ? "fresh" : ""), onclick: onclick ? () => onclick(r) : null}, cols.map(c => h("td", {}, c[1](r))));
+      return tr; })));
+}
+function pill(text, cls) { return h("span", {class: "pill " + (cls || "")}, text); }
+const keyed = (rows, f) => rows.map(r => ({...r, _key: f(r)}));
+
+const VIEWS = {
+  async flow() {
+    const rows = keyed(await get("/api/flow?limit=40"), r => "f" + r.id + (r.verdict || "") + (r.outcome || ""));
+    return h("div", {}, h("div", {class: "hint", style: "margin:0 0 8px"}, "Her satır A'da olan bir değişiklik ve agent'ın ona verdiği karar. Sipariş satırına tıklayınca izleyici açılır."),
+      table([["Zaman", r => when(r.created_at)], ["Kim", r => r.who], ["Ne oldu (A)", r => h("div", {}, h("b", {}, TYPES[r.type] || r.type), h("div", {class: "hint", style: "margin:0"}, r.summary))],
+        ["Agent kararı", r => r.verdict ? pill(VERDICT[r.verdict][0], VERDICT[r.verdict][1]) : pill(r.who === "agent" ? "agent'ın kendi işlemi" : r.a_status === "processed" ? "başlangıç kaydı" : "bekliyor", "")],
+        ["Sonuç", r => h("div", {}, outcomeText(r.outcome), r.reasons && r.reasons.length ? h("div", {class: "hint", style: "margin:0"}, reasonText(r.reasons)) : null, r.approval && r.approval.status === "pending" ? pill("panoda onay bekliyor", "warn") : null)]],
+        rows, r => { if (r.type.startsWith("order.") && r.aggregate_id) { S.trace = r.aggregate_id; S.tab = "trace"; renderRight(); refreshAll(); } }));
+  },
+  async trace() {
+    const input = h("input", {type: "number", placeholder: "Sipariş no", value: S.trace || "", style: "width:140px", onkeydown: e => { if (e.key === "Enter") { S.trace = e.target.value; refreshAll(); } }});
+    const head = h("div", {style: "display:flex;gap:8px;align-items:center;margin-bottom:8px"}, input, h("button", {class: "b", onclick: () => { S.trace = input.value; refreshAll(); }}, "Göster"));
+    if (!S.trace) { const o = await get("/api/a/orders?limit=1"); if (o[0]) S.trace = o[0].id; else return h("div", {}, head, h("div", {class: "empty"}, "Henüz sipariş yok")); }
+    let t; try { t = await get("/api/trace/" + encodeURIComponent(S.trace)); } catch (e) { return h("div", {}, head, h("div", {class: "empty"}, "Sipariş bulunamadı")); }
+    const icon = {done: "✔", wait: "…", attention: "!", bad: "✖", na: "–"};
+    return h("div", {}, head,
+      h("div", {class: "final"}, `Sipariş #${t.order.id}: `, h("span", {class: "pill " + ({completed: "ok", rejected: "bad", failed: "bad", held: "warn"}[t.final_status] || "")}, t.final)),
+      h("ul", {class: "steps"}, t.steps.map(s => h("li", {class: "step " + s.status}, h("div", {class: "sys"}, s.sys), h("div", {}, h("div", {class: "stitle"}, `${icon[s.status] || ""} ${s.title}`, s.at ? h("span", {class: "hint"}, "  " + when(s.at)) : null), s.detail ? h("div", {class: "sdet"}, s.detail) : null)))),
+      t.approvals.length ? h("div", {class: "hint"}, "İnsan onayı kayıtları: " + t.approvals.map(a => `#${a.id} ${a.kind} (${a.status}${a.action_state ? ", " + a.action_state : ""})`).join("; ")) : null,
+      t.journal.length ? h("div", {style: "margin-top:12px"}, h("h2", {}, "Agent'ın günlüğü (denetim kaydı)"), h("table", {}, h("tbody", {}, t.journal.map(j => h("tr", {}, h("td", {class: "mono"}, when(j.ts)), h("td", {}, j.kind), h("td", {}, j.message)))))) : null);
+  },
+  async a() {
+    const [orders, products] = await Promise.all([get("/api/a/orders?limit=25"), get("/api/a/products?limit=15")]);
+    return h("div", {class: "cols"}, h("div", {}, h("h2", {}, "Son siparişler"), table([["#", r => r.id], ["Kim", r => `${r.username}`], ["Adet", r => r.qty], ["Tutar", r => tl(r.total_cents)], ["Durum", r => pill(r.status === "cancelled" ? "iptal" : "alındı", r.status === "cancelled" ? "bad" : "ok")]], keyed(orders, r => "o" + r.id + r.status), r => { S.trace = r.id; S.tab = "trace"; renderRight(); refreshAll(); }), h("div", {class: "hint"}, "Satıra tıkla: izleyicide aç")),
+      h("div", {}, h("h2", {}, "Ürünler (A) ve stok (B)"), table([["#", r => r.id], ["SKU", r => r.sku], ["Fiyat (A)", r => tl(r.price_cents)], ["Stok (B)", r => r.stock_in_b ?? "—"]], keyed(products, r => "p" + r.id + r.price_cents + r.stock_in_b))));
+  },
+  async b() {
+    const [stock, mv] = await Promise.all([get("/api/b/stock?limit=20"), get("/api/b/movements?limit=25")]);
+    return h("div", {class: "cols"}, h("div", {}, h("h2", {}, "Stok (en son değişenler)"), table([["Ürün", r => `#${r.product_id} ${r.sku}`], ["Miktar", r => h("b", {}, r.quantity)], ["Güncelleme", r => when(r.updated_at)]], keyed(stock, r => "s" + r.product_id + r.quantity))),
+      h("div", {}, h("h2", {}, "Stok hareket defteri"), table([["Zaman", r => when(r.created_at)], ["Ürün", r => "#" + r.product_id], ["Değişim", r => (r.delta > 0 ? "+" : "") + r.delta], ["Kalan", r => r.quantity_after], ["Neden", r => r.reason]], keyed(mv, r => "m" + r.id))));
+  },
+  async c() {
+    const [inv, rev] = await Promise.all([get("/api/c/invoices?limit=30"), get("/api/c/revenue")]);
+    const kv = h("div", {class: "kv"}, [["Bugünkü fatura", tl(rev.invoiced_cents)], ["Fatura adedi", rev.invoice_count], ["İade", tl(rev.credited_cents)], ["Net ciro", tl(rev.net_cents)]].map(([k, v]) => h("div", {}, k, h("b", {}, v))));
+    return h("div", {}, kv, table([["Sipariş", r => "#" + r.order_id], ["Zaman", r => when(r.created_at)], ["Tutar", r => tl(r.total_cents)], ["İade", r => r.credited_cents ? tl(r.credited_cents) : "—"], ["Durum", r => pill(r.status === "voided" ? "iptal edildi" : "kesildi", r.status === "voided" ? "bad" : "ok")]], keyed(inv, r => "i" + r.order_id + r.status + r.credited_cents), r => { S.trace = r.order_id; S.tab = "trace"; renderRight(); refreshAll(); }));
+  },
+  async d() {
+    const [sh, nt] = await Promise.all([get("/api/d/shipments?limit=25"), get("/api/d/notifications?limit=25")]);
+    return h("div", {class: "cols"}, h("div", {}, h("h2", {}, "Kargo kayıtları"), table([["Sipariş", r => "#" + r.order_id], ["Takip no", r => h("span", {class: "mono"}, r.tracking_no)], ["Durum", r => pill(r.status, r.status === "cancelled" ? "bad" : "ok")]], keyed(sh, r => "h" + r.order_id + r.status))),
+      h("div", {}, h("h2", {}, "Müşteri bildirimleri (simülasyon)"), table([["Zaman", r => when(r.created_at)], ["Sipariş", r => "#" + r.order_id], ["Tür", r => r.template], ["Kanal", r => r.channel]], keyed(nt, r => "n" + r.id))));
+  }
+};
+
+let busy = false;
+async function refreshAll() {
+  if (busy) return; busy = true;
+  try {
+    const node = await VIEWS[S.tab]();
+    $("view").replaceChildren(node);
+    S.known = new Set([...document.querySelectorAll("#view tr[data-k]")].map(e => e.dataset.k));
+    $("live").textContent = "canlı · " + new Date().toLocaleTimeString("tr-TR"); $("live").className = "pill ok";
+  } catch (e) { $("live").textContent = "bağlantı sorunu"; $("live").className = "pill bad"; }
+  busy = false;
+}
+function renderRight() {
+  $("right").replaceChildren(h("div", {class: "card"}, h("div", {class: "tabs"}, TABS.map(([k, t]) => h("button", {class: "tab" + (S.tab === k ? " on" : ""), onclick: () => { S.tab = k; S.known = new Set(); renderRight(); refreshAll(); }}, t))), h("div", {id: "view"})));
+}
+(async function init() {
+  const cfg = await get("/api/config"); $("panel").href = cfg.agent_panel;
+  S.users = await get("/api/users");
+  if (!S.users.some(u => u.username === S.user)) S.user = (S.users[0] || {}).username;
+  renderLeft(); renderRight(); refreshAll();
+  setInterval(() => { if (!document.hidden) { refreshAll(); if (S.burst > 0) S.burst--; } }, 2500);
+})();
+</script>
+</body>
+</html>

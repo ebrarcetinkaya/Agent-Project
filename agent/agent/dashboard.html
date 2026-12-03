@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent Panosu</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#1b2430;--mute:#677385;--line:#e3e7ee;--accent:#2457d6;--ok:#127a43;--okbg:#e4f5ec;--bad:#b42318;--badbg:#fdeceb;--warn:#8a5a00;--warnbg:#fff3d6;--chip:#eef1f6}
+@media (prefers-color-scheme:dark){:root{--bg:#10151c;--card:#171e28;--ink:#e6ebf2;--mute:#92a0b3;--line:#283243;--accent:#6c97ff;--ok:#56d393;--okbg:#12352a;--bad:#ff8b80;--badbg:#3a1a19;--warn:#f1c25b;--warnbg:#3a2e12;--chip:#202a38}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:1100px;margin:0 auto;padding:16px}
+header{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:14px}
+h1{font-size:20px;margin:0}
+.badges{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.pill{padding:3px 10px;border-radius:99px;font-size:13px;background:var(--chip);color:var(--mute)}
+.pill.ok{background:var(--okbg);color:var(--ok)}.pill.bad{background:var(--badbg);color:var(--bad)}.pill.warn{background:var(--warnbg);color:var(--warn)}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin-bottom:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.card h3{margin:0 0 6px;font-size:12px;font-weight:600;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
+.big{font-size:28px;font-weight:700}
+.kv{display:flex;justify-content:space-between;font-size:14px;padding:1px 0}.kv span:first-child{color:var(--mute)}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:12px;flex-wrap:wrap}
+.tab{background:none;border:0;padding:8px 14px;color:var(--mute);font:inherit;cursor:pointer;border-bottom:2px solid transparent}
+.tab.on{color:var(--accent);border-color:var(--accent);font-weight:600}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+select,input,button{font:inherit}
+select,input{padding:6px 8px;border:1px solid var(--line);border-radius:7px;background:var(--card);color:var(--ink)}
+button.b{padding:6px 12px;border-radius:7px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button.b:hover{border-color:var(--accent)}
+button.b.go{background:var(--accent);border-color:var(--accent);color:#fff}
+button.b.no{color:var(--bad);border-color:var(--bad)}
+button.b:disabled{opacity:.5;cursor:default}
+.item{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:8px}
+.top{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:4px}
+.kind{font-size:12px;font-weight:600;padding:2px 8px;border-radius:6px;background:var(--chip)}
+.kind.security_alert{background:var(--badbg);color:var(--bad)}
+.kind.review{background:var(--warnbg);color:var(--warn)}
+.title{font-weight:600}
+.meta{color:var(--mute);font-size:13px}
+.facts{margin:6px 0;display:flex;gap:6px 16px;flex-wrap:wrap;font-size:14px}
+.facts b{color:var(--mute);font-weight:500}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;align-items:center}
+.res{font-size:13px;margin-top:6px}
+.res.done{color:var(--ok)}.res.failed{color:var(--bad)}.res.skipped,.res.queued{color:var(--warn)}
+table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden;font-size:14px}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}th{color:var(--mute);font-weight:600;font-size:12px;text-transform:uppercase}
+.login{max-width:360px;margin:12vh auto;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px}
+.login input{width:100%;margin:10px 0}
+.err{color:var(--bad);font-size:14px;min-height:20px}
+.ai{margin:8px 0 0;padding:8px 11px;border-left:3px solid var(--accent);background:var(--chip);border-radius:6px;font-size:13.5px}
+.ai small{color:var(--mute);display:block;margin-top:3px}
+.ai.muted{border-left-color:var(--line);color:var(--mute)}
+button.b.rec{box-shadow:0 0 0 2px var(--accent)}
+.empty{color:var(--mute);padding:30px;text-align:center}
+.toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 16px;border-radius:8px;font-size:14px;max-width:90vw}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+<script>
+"use strict";
+const $app = document.getElementById("app");
+let token = "";
+try { token = sessionStorage.getItem("pano_token") || ""; } catch (e) {}
+let tab = "pending", kindFilter = "", reasonFilter = "", summary = null, timer = null, busy = false;
+
+const REASONS = {
+  order_rate_exceeded: "Dakikada çok fazla sipariş", bulk_quantity: "Çok büyük adet", order_price_deviation: "Fiyat güncel fiyattan çok farklı",
+  non_positive_unit_price: "Geçersiz birim fiyat", unknown_product: "Bilinmeyen ürün", large_price_change: "Büyük fiyat değişikliği",
+  bulk_price_change: "Toplu fiyat değişikliği", large_stock_adjustment: "Büyük stok düzeltmesi", repeated_denied_access: "Tekrarlanan yetkisiz erişim denemesi",
+  repeated_login_failures: "Tekrarlanan hatalı giriş", refund_on_unfulfilled_order: "Tamamlanmamış siparişe iade", refund_exceeds_order_total: "İade sipariş tutarını aşıyor",
+  partial_refund_restock_unclear: "Kısmi iade + stoğa ekleme belirsiz", role_not_permitted: "Rol bu işleme yetkili değil", new_owner_created: "Yeni sahip (owner) oluşturuldu",
+  self_role_change: "Kullanıcı kendi rolünü değiştirdi", invalid_initial_price: "Geçersiz başlangıç fiyatı"
+};
+const KINDS = {review: "İnceleme", security_alert: "Güvenlik alarmı", reconcile_mismatch: "Mutabakat sapması", verification_failed: "Doğrulama hatası",
+  order_failed: "Sipariş işlenemedi", event_stuck: "Takılan olay"};
+const STATES = {queued: "Uygulanıyor…", done: "Uygulandı", skipped: "Uygulanmadı", failed: "Başarısız"};
+
+const tl = c => (c / 100).toLocaleString("tr-TR", {style: "currency", currency: "TRY"});
+const when = s => s ? new Date(s).toLocaleString("tr-TR", {dateStyle: "short", timeStyle: "medium"}) : "—";
+function h(tag, attrs, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (k === "class") e.className = v; else if (k.startsWith("on")) e.addEventListener(k.slice(2), v); else if (v !== null && v !== undefined && v !== false) e.setAttribute(k, v === true ? "" : v);
+  }
+  for (const c of kids.flat()) if (c !== null && c !== undefined && c !== false) e.append(c.nodeType ? c : document.createTextNode(String(c)));
+  return e;
+}
+function toast(msg) { const t = h("div", {class: "toast"}, msg); document.body.append(t); setTimeout(() => t.remove(), 3500); }
+
+async function api(path, opts) {
+  const r = await fetch(path, {...opts, headers: {"Authorization": "Bearer " + token, "Content-Type": "application/json"}});
+  let body = null; try { body = await r.json(); } catch (e) {}
+  if (r.status === 401) { logout(); throw new Error("Giriş gerekli"); }
+  if (r.status === 429) throw new Error("Çok fazla yanlış deneme, birkaç dakika bekle");
+  return {status: r.status, body};
+}
+function logout() { token = ""; try { sessionStorage.removeItem("pano_token"); } catch (e) {} clearInterval(timer); renderLogin(); }
+
+function renderLogin(msg) {
+  const inp = h("input", {type: "password", placeholder: "DASHBOARD_TOKEN", autocomplete: "off"});
+  const err = h("div", {class: "err"}, msg || "");
+  const go = async () => {
+    token = inp.value.trim();
+    const r = await fetch("/api/summary", {headers: {"Authorization": "Bearer " + token}});
+    if (r.ok) { try { sessionStorage.setItem("pano_token", token); } catch (e) {} start(); }
+    else err.textContent = r.status === 429 ? "Çok fazla yanlış deneme, birkaç dakika bekle." : "Şifre yanlış.";
+  };
+  inp.addEventListener("keydown", e => { if (e.key === "Enter") go(); });
+  $app.replaceChildren(h("div", {class: "login"}, h("h1", {}, "Agent Panosu"), h("p", {class: "meta"}, ".env dosyandaki DASHBOARD_TOKEN değerini gir."), inp, err, h("button", {class: "b go", onclick: go}, "Giriş")));
+  inp.focus();
+}
+
+function facts(row) {
+  const d = (row.details && row.details.data) || {}, et = row.details && row.details.event_type, f = [];
+  const add = (k, v) => { if (v !== undefined && v !== null && v !== "") f.push(h("span", {}, h("b", {}, k + ": "), v)); };
+  if (d.order_id) add("Sipariş", "#" + d.order_id);
+  if (d.customer_id) add("Müşteri", "#" + d.customer_id);
+  if (d.total_cents !== undefined) add("Tutar", tl(d.total_cents));
+  if (Array.isArray(d.lines)) add("Satırlar", d.lines.map(l => `${l.qty}× ${l.sku}`).join(", "));
+  if (d.orders_last_minute) add("Son dakikadaki sipariş", d.orders_last_minute);
+  if (et === "product.price_changed") { add("Ürün", "#" + d.product_id); add("Fiyat", `${tl(d.restore_to ?? d.old)} → ${tl(d.new)}`); if (d.change_pct) add("Değişim", "%" + d.change_pct); if ((d.batch_size || 1) > 1) add("Toplu işlem", d.batch_size + " ürün"); }
+  if (et === "stock.adjust_requested") { add("Ürün", "#" + d.product_id); add("Miktar", (d.delta > 0 ? "+" : "") + d.delta); add("Neden", d.reason); }
+  if (et === "order.refunded") { add("İade", tl(d.amount_cents)); add("Stoğa ekle", d.restock ? "evet" : "hayır"); }
+  if (d.action) add("İstenen işlem", d.action);
+  if (d.denied_in_window) add("Reddedilen deneme", d.denied_in_window);
+  if (d.issues) add("Sorunlar", d.issues.join(", "));
+  if (d.actor) add("Yapan", `${d.actor.role || d.actor.type} #${d.actor.id ?? "?"}`);
+  if (row.details && row.details.error) add("Hata", row.details.error);
+  return f;
+}
+function reasonsOf(row) { return (row.details && row.details.reasons) || []; }
+
+async function decide(row, decision, label, skipConfirm) {
+  if (!skipConfirm && !confirm(`#${row.id}: "${label}" uygulansın mı?`)) return false;
+  const r = await api(`/api/approvals/${row.id}/resolve`, {method: "POST", body: JSON.stringify({decision})});
+  if (r.status !== 202) { toast("Olmadı: " + (r.body && r.body.error || r.status)); return false; }
+  return true;
+}
+
+const REC = {approve: "Onayla", reject: "Reddet", review: "Dikkatli incele"};
+function aiBox(row) {
+  const a = row.ai; if (!a) return null;
+  if (a.status === "ok") return h("div", {class: "ai"}, h("b", {}, "Yapay zekâ notu: "), a.summary,
+    a.recommendation ? h("div", {}, h("b", {}, "Öneri: " + (REC[a.recommendation] || a.recommendation)), a.reason ? " — " + a.reason : "") : null,
+    h("small", {}, `Model: ${a.model} · ${Math.round(a.ms / 1000)} sn · Model yanılabilir; karar senin, gerçek veriler yukarıda.`));
+  if (a.status === "rejected") return h("div", {class: "ai muted"}, "Yapay zekâ notu otomatik doğrulamadan geçemedi, gösterilmedi (" + (a.why || "?") + ").");
+  return null;
+}
+function itemView(row) {
+  const rs = reasonsOf(row);
+  const el = h("div", {class: "item"},
+    h("div", {class: "top"}, h("span", {class: "kind " + row.kind}, KINDS[row.kind] || row.kind), h("span", {class: "title"}, rs.length ? rs.map(x => REASONS[x] || x).join(" · ") : row.summary),
+      h("span", {class: "meta"}, `#${row.id} · olay ${row.event_id ?? "—"} · ${when(row.created_at)}`)),
+    h("div", {class: "facts"}, facts(row)), aiBox(row));
+  const rec = row.ai && row.ai.status === "ok" ? row.ai.recommendation : null;
+  if (row.status === "pending") {
+    el.append(h("div", {class: "acts"}, row.actions.map(a => h("button", {class: "b " + (a.decision === "approve" ? "go" : a.decision === "reject" ? "no" : "") + (rec && a.decision === rec ? " rec" : ""),
+      onclick: async ev => { ev.target.disabled = true; if (await decide(row, a.decision, a.label)) { toast("Karar kuyruğa alındı"); setTimeout(refresh, 2500); } else ev.target.disabled = false; }}, a.label))));
+  } else {
+    const label = {approve: "Onaylandı", reject: "Reddedildi", ack: "İncelendi"}[row.decision] || row.status;
+    el.append(h("div", {class: "res " + (row.action_state || "done")}, `${label} · ${when(row.resolved_at)} · ${STATES[row.action_state] || ""}${row.action_result ? " — " + row.action_result : ""}`));
+    if (row.action_state === "failed") el.append(h("div", {class: "acts"}, h("button", {class: "b", onclick: async () => { await api(`/api/approvals/${row.id}/retry`, {method: "POST", body: "{}"}); toast("Yeniden denenecek"); setTimeout(refresh, 2500); }}, "Yeniden dene")));
+  }
+  return el;
+}
+
+function renderSummary() {
+  const s = summary; if (!s) return h("div");
+  const kv = obj => Object.entries(obj).map(([k, v]) => h("div", {class: "kv"}, h("span", {}, k), h("span", {}, v)));
+  const ord = {completed: "Tamamlandı", held: "Bekletildi", rejected: "Stok yetersiz", cancelled: "İptal", processing: "İşleniyor", failed: "Başarısız"};
+  const ev = {approve: "Onaylandı", human: "İnsana devredildi", rollback: "Geri alındı", reject: "Reddedildi", ignore: "Yok sayıldı"};
+  const map = (o, names) => Object.fromEntries(Object.entries(o).map(([k, v]) => [names[k] || k, v]));
+  return h("div", {class: "cards"},
+    h("div", {class: "card"}, h("h3", {}, "Bekleyen karar"), h("div", {class: "big"}, s.pending_total), ...kv(map(Object.fromEntries(s.pending.map(p => [p.kind, p.n])), KINDS)), s.failed ? h("div", {class: "kv"}, h("span", {}, "Uygulanamayan karar"), h("span", {class: "pill bad"}, s.failed)) : null),
+    h("div", {class: "card"}, h("h3", {}, "Siparişler"), ...kv(map(s.orders, ord))),
+    h("div", {class: "card"}, h("h3", {}, "Olay kararları"), ...kv(map(s.events, ev))));
+}
+
+function renderHeader() {
+  const s = summary;
+  const live = s && s.mode === "live";
+  return h("header", {}, h("h1", {}, "Agent Panosu"),
+    h("div", {class: "badges"},
+      s ? h("span", {class: "pill " + (live ? "ok" : "warn")}, live ? "Canlı mod" : "Gölge mod (karar uygulanmaz)") : null,
+      s ? h("span", {class: "pill " + (s.llm && s.llm.enabled ? "ok" : "")}, s.llm && s.llm.enabled ? "Yapay zekâ: açık (" + s.llm.model + ")" : "Yapay zekâ: kapalı") : null,
+      s ? h("span", {class: "pill " + (s.audit.ok ? "ok" : "bad")}, `Denetim zinciri: ${s.audit.ok ? "sağlam" : "BOZUK"} (${s.audit.rows})`) : null,
+      s ? h("span", {class: "pill"}, "Son işlem: " + when(s.last_processed)) : null,
+      h("button", {class: "b", onclick: refresh}, "Yenile"), h("button", {class: "b", onclick: logout}, "Çıkış")));
+}
+
+let data = {pending: [], resolved: [], events: []};
+function renderList() {
+  if (tab === "events") {
+    return h("table", {}, h("thead", {}, h("tr", {}, ["Olay", "Tür", "Zaman", "Karar", "Sonuç"].map(t => h("th", {}, t)))),
+      h("tbody", {}, data.events.map(e => h("tr", {}, h("td", {}, e.event_id), h("td", {}, e.type), h("td", {}, when(e.event_ts)), h("td", {}, e.verdict || "—"), h("td", {}, e.outcome || "—")))));
+  }
+  let rows = data[tab];
+  const kinds = [...new Set(rows.map(r => r.kind))];
+  const reasons = [...new Set(rows.flatMap(reasonsOf))];
+  if (kindFilter) rows = rows.filter(r => r.kind === kindFilter);
+  if (reasonFilter) rows = rows.filter(r => reasonsOf(r).includes(reasonFilter));
+  const kSel = h("select", {onchange: e => { kindFilter = e.target.value; draw(); }}, h("option", {value: ""}, "Tüm türler"), kinds.map(k => h("option", {value: k, selected: k === kindFilter}, KINDS[k] || k)));
+  const rSel = h("select", {onchange: e => { reasonFilter = e.target.value; draw(); }}, h("option", {value: ""}, "Tüm nedenler"), reasons.map(k => h("option", {value: k, selected: k === reasonFilter}, REASONS[k] || k)));
+  const bar = h("div", {class: "bar"}, kSel, rSel, h("span", {class: "meta"}, `${rows.length} kayıt`));
+  if (tab === "pending" && rows.length > 1 && (kindFilter || reasonFilter)) {
+    const common = ["approve", "reject", "ack"].filter(d => rows.every(r => r.actions.some(a => a.decision === d)));
+    const names = {approve: "Hepsini onayla", reject: "Hepsini reddet", ack: "Hepsini incelendi say"};
+    for (const d of common) bar.append(h("button", {class: "b " + (d === "approve" ? "go" : d === "reject" ? "no" : ""), onclick: async ev => {
+      if (!confirm(`${rows.length} kayıt için "${names[d]}" uygulansın mı? Bu geri alınamaz.`)) return;
+      ev.target.disabled = true; let ok = 0;
+      for (const r of rows) if (await decide(r, d, names[d], true)) ok++;
+      toast(`${ok}/${rows.length} karar kuyruğa alındı`); setTimeout(refresh, 3000);
+    }}, names[d]));
+  }
+  return h("div", {}, bar, rows.length ? rows.map(itemView) : h("div", {class: "empty"}, tab === "pending" ? "Bekleyen kayıt yok 🎉" : "Kayıt yok"));
+}
+
+function draw() {
+  const tabs = h("div", {class: "tabs"}, [["pending", "Bekleyen"], ["resolved", "Çözülenler"], ["events", "Son olaylar"]].map(([k, t]) =>
+    h("button", {class: "tab" + (tab === k ? " on" : ""), onclick: () => { tab = k; kindFilter = reasonFilter = ""; refresh(); }}, t)));
+  $app.replaceChildren(renderHeader(), renderSummary(), tabs, renderList());
+}
+
+async function refresh() {
+  if (busy) return; busy = true;
+  try {
+    const [s, p, r, e] = await Promise.all([api("/api/summary"), api("/api/approvals?scope=pending&limit=300"), api("/api/approvals?scope=resolved&limit=100"), api("/api/events?limit=100")]);
+    summary = s.body; data = {pending: p.body, resolved: r.body, events: e.body};
+    draw();
+  } catch (e) { if (token) toast(e.message); } finally { busy = false; }
+}
+function start() { clearInterval(timer); refresh(); timer = setInterval(() => { if (!document.hidden && !document.querySelector(".acts button:disabled")) refresh(); }, 10000); }
+
+if (token) start(); else renderLogin();
+</script>
+</body>
+</html>

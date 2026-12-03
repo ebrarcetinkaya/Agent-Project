@@ -1,0 +1,156 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./infra/postgres-init:/docker-entrypoint-initdb.d:ro
+    # Bilgisayara port açılmaz; servisler Docker'ın iç ağından bağlanır.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # A sistemi: sipariş / admin paneli
+  orders-admin:
+    build: ./services/orders-admin
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PORT: 3001
+      DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/orders_db
+      JWT_SECRET: ${JWT_SECRET}
+      AGENT_TOKEN: ${AGENT_TOKEN}
+      SEED_PASSWORD: ${SEED_PASSWORD}
+    ports:
+      - "127.0.0.1:3001:3001"
+
+  # B sistemi: stok / depo
+  inventory:
+    build: ./services/inventory
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PORT: 3002
+      DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/inventory_db
+      SERVICE_TOKEN: ${INVENTORY_TOKEN}
+    ports:
+      - "127.0.0.1:3002:3002"
+
+  # C sistemi: fatura / ciro
+  billing:
+    build: ./services/billing
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PORT: 3003
+      DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/billing_db
+      SERVICE_TOKEN: ${BILLING_TOKEN}
+    ports:
+      - "127.0.0.1:3003:3003"
+
+  # D sistemi: bildirim / kargo (simülasyon, gerçek e-posta gitmez)
+  notify-shipping:
+    build: ./services/notify-shipping
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PORT: 3004
+      DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/notify_db
+      SERVICE_TOKEN: ${NOTIFY_TOKEN}
+    ports:
+      - "127.0.0.1:3004:3004"
+
+  # Agent: olayları okur, denetler, B/C/D'yi günceller. AGENT_MODE: shadow (varsayılan, hiçbir şeye yazmaz) | live
+  agent:
+    build: ./agent
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      orders-admin:
+        condition: service_started
+      inventory:
+        condition: service_started
+      billing:
+        condition: service_started
+      notify-shipping:
+        condition: service_started
+    environment:
+      AGENT_MODE: ${AGENT_MODE:-shadow}
+      A_URL: http://orders-admin:3001
+      INVENTORY_URL: http://inventory:3002
+      BILLING_URL: http://billing:3003
+      NOTIFY_URL: http://notify-shipping:3004
+      AGENT_TOKEN: ${AGENT_TOKEN}
+      INVENTORY_TOKEN: ${INVENTORY_TOKEN}
+      BILLING_TOKEN: ${BILLING_TOKEN}
+      NOTIFY_TOKEN: ${NOTIFY_TOKEN}
+      AGENT_DB_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/agent_db
+      DASHBOARD_TOKEN: ${DASHBOARD_TOKEN:-}
+      # Yapay zekâ danışmanı (isteğe bağlı, yerel Ollama, ücretsiz). Varsayılan kapalı.
+      LLM_ENABLED: ${LLM_ENABLED:-false}
+      LLM_URL: ${LLM_URL:-http://host.docker.internal:11434}
+      LLM_MODEL: ${LLM_MODEL:-qwen2.5:3b}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "127.0.0.1:3005:3005"      # Pano: http://localhost:3005 (sadece bu bilgisayardan)
+
+  # Canlı demo sitesi: A, B, C, D ve agent'ı tek sayfada gösterir, A üzerinden elle işlem yaptırır.
+  # Veritabanlarına sadece OKUNUR bağlanır. Adres: http://localhost:3006 (sadece bu bilgisayardan)
+  demo:
+    build: ./services/demo
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      orders-admin:
+        condition: service_started
+    environment:
+      PORT: 3006
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      A_URL: http://orders-admin:3001
+      SEED_PASSWORD: ${SEED_PASSWORD}
+      AGENT_PANEL_URL: http://localhost:3005
+    ports:
+      - "127.0.0.1:3006:3006"
+
+  # Simülatör: gerçekçi trafik + kasıtlı hatalar üretir. Varsayılan olarak BAŞLAMAZ; şununla başlatılır:
+  #   docker compose --profile sim up -d simulator
+  simulator:
+    build: ./simulator
+    profiles: ["sim"]
+    restart: unless-stopped
+    depends_on:
+      agent:
+        condition: service_started
+    environment:
+      A_URL: http://orders-admin:3001
+      INVENTORY_URL: http://inventory:3002
+      BILLING_URL: http://billing:3003
+      NOTIFY_URL: http://notify-shipping:3004
+      INVENTORY_TOKEN: ${INVENTORY_TOKEN}
+      BILLING_TOKEN: ${BILLING_TOKEN}
+      NOTIFY_TOKEN: ${NOTIFY_TOKEN}
+      SEED_PASSWORD: ${SEED_PASSWORD}
+      AGENT_DB_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/agent_db
+      AGENT_MODE: ${AGENT_MODE:-shadow}
+      SIM_RATE_PER_DAY: ${SIM_RATE_PER_DAY:-700}
+      SIM_SPEED: ${SIM_SPEED:-1}
+
+volumes:
+  pgdata:
